@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>POLICE CAD — Demo</title>
+<style>
+  /* ---------- THEME & LAYOUT (CAD-like) ---------- */
+  :root{
+    --bg:#071022; --panel:#081424; --muted:#9fb7c9; --accent:#24a0ff;
+    --card:#0b1a2a; --glass: rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:Inter,system-ui,Segoe UI,Roboto,Arial; background:linear-gradient(180deg,#03101a 0%, #071022 100%); color:#e6f3ff;
+    -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+  }
+  header{
+    height:74px; display:flex; align-items:center; gap:12px; padding:12px 20px; border-bottom:1px solid rgba(255,255,255,0.03);
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+  }
+  .brand { font-weight:700; color:var(--accent); font-size:18px; letter-spacing:0.6px; margin-right:8px; display:flex; align-items:center; gap:10px;}
+  .lights { width:120px; height:28px; display:flex; gap:6px; align-items:center; }
+  .light { width:22px; height:18px; border-radius:4px; background:rgba(255,255,255,0.06); box-shadow:0 4px 12px rgba(0,0,0,0.6); }
+  .light.red { background:linear-gradient(180deg,#ff5d5d,#c83737) }
+  .light.blue{ background:linear-gradient(180deg,#5db3ff,#2a77c2) }
+  .nav { display:flex; gap:8px; margin-left:12px; }
+  .nav button{ background:transparent; border:1px solid rgba(255,255,255,0.04); color:var(--muted); padding:8px 12px; border-radius:8px; cursor:pointer; }
+  .nav button.active{ background:linear-gradient(90deg, rgba(36,160,255,0.12), rgba(36,160,255,0.05)); color:#dff4ff; border-color: rgba(36,160,255,0.25); }
+
+  .right { margin-left:auto; display:flex; gap:8px; align-items:center;}
+  .small-tag{ font-size:12px; color:var(--muted); }
+  .container{ max-width:1200px; margin:18px auto; padding:0 18px; }
+
+  /* layout columns */
+  .grid { display:grid; grid-template-columns: 300px 1fr; gap:16px; }
+  .panel { background:var(--panel); border-radius:12px; padding:14px; border:1px solid rgba(255,255,255,0.03); box-shadow: 0 6px 26px rgba(0,0,0,0.6); }
+  .sidebar { height: calc(100vh - 160px); overflow:auto; }
+
+  /* dashboard tiles */
+  .tiles { display:grid; grid-template-columns: repeat(3,1fr); gap:10px; }
+  .tile { background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:12px; border-radius:8px; text-align:left; }
+  .tile h3{ margin:0; font-size:16px; color:var(--accent); }
+  .tile p{ margin:8px 0 0 0; font-size:13px; color:var(--muted); }
+
+  /* tables / lists */
+  .list { display:flex; flex-direction:column; gap:8px; }
+  .list .row{ display:flex; align-items:center; gap:8px; padding:8px; border-radius:8px; background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent); }
+  .row .meta{ color:var(--muted); font-size:13px; }
+
+  /* main content area */
+  .content { min-height: 70vh; padding:12px; }
+
+  /* search */
+  .searchRow { display:flex; gap:8px; align-items:center; margin-bottom:12px; }
+  input[type="text"], select { padding:8px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.04); background:transparent; color:inherit; width:100%; }
+  button.primary { background:var(--accent); color:#021022; padding:9px 12px; border-radius:8px; border:none; cursor:pointer; font-weight:600; }
+
+  /* gallery */
+  .gallery { display:grid; grid-template-columns: repeat(auto-fill,minmax(160px,1fr)); gap:10px; }
+  .card { border-radius:8px; overflow:hidden; background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent); border:1px solid rgba(255,255,255,0.03); padding:8px; display:flex; flex-direction:column; gap:8px; }
+  .avatar { height:100px; background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02)); display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--muted); border-radius:6px; }
+
+  /* modal */
+  .modal-back { position:fixed; inset:0; background:rgba(2,6,10,0.65); display:none; align-items:center; justify-content:center; z-index:60; }
+  .modal { width:90%; max-width:860px; background:#071022; border-radius:10px; padding:14px; border:1px solid rgba(255,255,255,0.04); max-height:90vh; overflow:auto; }
+  .modal.show{ display:flex; }
+
+  /* dispatch chat */
+  .chat { display:flex; flex-direction:column; gap:8px; max-height:60vh; overflow:auto; padding:8px; background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent); border-radius:8px; }
+  .msg { padding:8px 10px; border-radius:8px; max-width:80%; font-size:14px; }
+  .msg.you { background:linear-gradient(180deg, rgba(36,160,255,0.14), rgba(36,160,255,0.06)); align-self:flex-end; }
+  .msg.ai  { background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent); border:1px solid rgba(255,255,255,0.03); align-self:flex-start; color:var(--muted); }
+  .timestamp { font-size:11px; color:var(--muted); margin-top:6px; }
+
+  /* tabs */
+  .tabs { display:flex; gap:8px; margin-bottom:12px; }
+  .tab { padding:8px 12px; border-radius:8px; background:transparent; border:1px solid rgba(255,255,255,0.03); cursor:pointer; color:var(--muted); }
+  .tab.active { background:linear-gradient(90deg, rgba(36,160,255,0.12), rgba(36,160,255,0.05)); color:#e8f7ff; border-color:rgba(36,160,255,0.2); }
+
+  /* tools area */
+  .tools { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  .small { font-size:13px; color:var(--muted); }
+
+  /* footer / misc */
+  footer { text-align:center; color:var(--muted); margin-top:18px; font-size:13px; }
+  .kbd { background:rgba(255,255,255,0.03); padding:4px 8px; border-radius:6px; font-weight:600; color:var(--muted); font-size:12px; }
+  @media (max-width:900px){ .grid { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2,1fr); } .lights{ display:none } }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M3 12h18" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
+      POLICE CAD — MOCK
+    </div>
+
+    <div class="lights" title="Active lights">
+      <div class="light red" id="light-red"></div>
+      <div class="light blue" id="light-blue"></div>
+      <div style="width:8px"></div>
+      <div class="small-tag" id="statusTag">Status: <span style="color:#bfe7ff">Online</span></div>
+    </div>
+
+    <nav class="nav" id="topNav">
+      <!-- nav buttons set by JS -->
+    </nav>
+
+    <div class="right">
+      <div class="small-tag">User: <span id="userLabel">—</span></div>
+      <div><button id="logoutBtn" style="padding:6px 10px;border-radius:8px;">Logout</button></div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="grid">
+      <!-- SIDEBAR -->
+      <div class="panel sidebar" id="leftPanel">
+        <div style="display:flex; gap:10px; align-items:center;">
+          <div style="flex:1">
+            <div style="font-size:13px; color:var(--muted)">Logged in as</div>
+            <div id="sidebarUser" style="font-weight:700; margin-top:6px">Visitor</div>
+            <div style="font-size:12px; color:var(--muted); margin-top:6px" id="roleLabel">Role: Guest</div>
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid rgba(255,255,255,0.02); margin:12px 0;">
+
+        <div>
+          <div style="font-size:13px; color:var(--muted); margin-bottom:8px">Quick Actions</div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <button class="primary" onclick="openTab('dispatch')">Open Dispatch</button>
+            <button onclick="openTab('calls')">Active Calls</button>
+            <button onclick="openTab('cars')">Browse Cars</button>
+            <button onclick="openTab('officers')">Browse Officers</button>
+            <button onclick="showRandomIncident()">Generate Random Incident</button>
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid rgba(255,255,255,0.02); margin:12px 0;">
+
+        <div>
+          <div style="font-size:13px; color:var(--muted); margin-bottom:8px">System</div>
+          <div class="small">Local storage: <span id="storageInfo">—</span></div>
+          <div style="margin-top:8px; display:flex; gap:8px;">
+            <button onclick="exportData()">Export</button>
+            <button onclick="resetData()">Reset</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- MAIN CONTENT -->
+      <div class="content panel" id="mainContent">
+        <!-- tabs -->
+        <div class="tabs" id="tabsRow"></div>
+
+        <!-- dynamic pane -->
+        <div id="paneArea"></div>
+      </div>
+    </div>
+
+    <footer>Demo — all data synthetic. Local only. Use Tools → Export to save JSON.</footer>
+  </div>
+
+  <!-- MODAL -->
+  <div class="modal-back" id="modalBack"><div class="modal" id="modalBox"></div></div>
+
+<script>
+/* ========== DATA & PERSISTENCE ========== */
+/* We'll seed 300 officers, 3000 cars, 1100 responses and keep calls list. Save to localStorage. */
+const STORAGE_KEY = 'police_cad_demo_v1';
+
+let state = {
+  user: { username: null, role: 'guest', displayName: 'Visitor' },
+  officers: [],
+  cars: [],
+  responses: [],
+  calls: [],    // active/past calls
+  chat: []      // dispatch chat messages
+};
+
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); updateStorageInfo(); }
+function loadState(){
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if(raw) {
+    try { state = JSON.parse(raw); return true; } catch(e){ console.warn('corrupt storage'); localStorage.removeItem(STORAGE_KEY); }
+  }
+  return false;
+}
+function resetData(){
+  if(!confirm('Reset demo data to defaults?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  initDemo(); alert('Reset complete.'); location.reload();
+}
+function exportData(){
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'police_cad_export.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ========== SEEDING FUNCTIONS ========== */
+function quickPick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function rndInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+
+function seedOfficers(n=300){
+  const first = ["Ava","Liam","Noah","Mia","Olivia","Ethan","Sophia","Lucas","Isabella","Mason","Amelia","James","Harper","Oliver","Charlotte","Elijah","Evelyn","Benjamin","Abigail","Logan","Ella","Alexander","Chloe","Jacob","Luna"];
+  const last = ["Johnson","Smith","Brown","Garcia","Martinez","Davis","Rodriguez","Lopez","Gonzalez","Wilson","Anderson","Thomas","Taylor","Moore","Jackson","Martin","Lee","Perez","Thompson","White","Harris","Sanchez","Clark","Ramirez","Lewis"];
+  const roles = ["officer","dispatcher","patrol","k9-handler","traffic","sergeant","detective"];
+  const ethnicities = ["White","Black","Hispanic","Asian","Mixed","Other"];
+  const hair = ["black","brown","blonde","red","grey","bald"];
+  const eyes = ["brown","blue","green","hazel"];
+  const builds = ["slim","average","athletic","stocky"];
+
+  const out = [];
+  for(let i=1;i<=n;i++){
+    const fn = quickPick(first), ln = quickPick(last);
+    const role = quickPick(roles);
+    const p = {
+      id: `P${String(i).padStart(4,'0')}`,
+      first: fn, last: ln,
+      name: fn + ' ' + ln,
+      badge: 'B' + rndInt(1000,9999),
+      role,
+      age: rndInt(22,60),
+      years: rndInt(0,30),
+      ethnicity: quickPick(ethnicities),
+      hair: quickPick(hair),
+      eyes: quickPick(eyes),
+      build: quickPick(builds),
+      avatar: null, // placeholder
+      bio: `${fn} ${ln}, ${role}, ${rndInt(1,10)} years assigned.`,
+      status: 'available'
+    };
+    out.push(p);
+  }
+  return out;
+}
+
+function seedCars(n=3000){
+  const makes = ["Ford","Chevy","Dodge","Toyota","Nissan","BMW","Mercedes","Kia","Hyundai"];
+  const types = ["squad","traffic","unmarked","k9","swat","utility"];
+  const colours = ["black/white","white","matte-black","silver","blue","gray"];
+  const out=[];
+  for(let i=1;i<=n;i++){
+    out.push({
+      id: `C${String(i).padStart(5,'0')}`,
+      unit: 'Unit '+rndInt(1,999),
+      make: quickPick(makes),
+      model: 'Model-'+rndInt(100,999),
+      year: rndInt(2008,2024),
+      type: quickPick(types),
+      color: quickPick(colours),
+      plate: `${String.fromCharCode(65 + rndInt(0,25))}${rndInt(10,99)}-${rndInt(100,999)}`,
+      status: quickPick(['active','in_service','retired']),
+      notes: ''
+    });
+  }
+  return out;
+}
+
+function seedResponses(n=1100){
+  const templates = [
+    "Copy that. {unit} en route, ETA {eta} min.",
+    "Acknowledged. Dispatching {unit} now. Channel {channel}.",
+    "Confirm location: {location}.",
+    "Suspect described as {description}. Proceed with caution.",
+    "Clear on arrival. No further units required.",
+    "Proceed with traffic stop — plate {plate}. Cameras recording.",
+    "Request backup to {location}. Priority {priority}.",
+    "Update: suspect in custody. Transporting to {facility}.",
+    "Negative. No units available within {eta} min.",
+    "Stand by — checking unit status.",
+    "All units: suspect on foot heading {direction}.",
+    "Weather advisory: low visibility in {location}.",
+    "Paging supervisor {supervisor}. Respond to {location}.",
+    "Vehicle matches description — confirm make/model {make}."
+  ];
+  const locations = ["Main St & 3rd","Downtown Plaza","I-95 NB mile 22","Harbor Ave","Parkway Lot"];
+  const descriptions = ["male, dark jacket","female, red coat","white van, no plates","black motorcycle, helmet"];
+  const units = ["Unit 11","Unit 21","K9-2","Traffic-3","SWAT-1","Unit 47"];
+  const etas = ["2","5","8","12","20"];
+  const channels = ["Alpha","Bravo","Channel 3","Patrol 1"];
+  const plates = ["ABC-123","JH-442","NV-201","RD-821"];
+  const priorities = ["1","2","3"];
+  const facilities = ["Central Jail","County Hospital","PD HQ"];
+  const supervisors = ["Sgt. Miller","Lt. Turner","Capt. Ruiz"];
+  const makes = ["Ford Explorer","Chevy Tahoe","Dodge Charger","Toyota Camry"];
+  function pop(t){
+    return t.replace("{unit}", quickPick(units))
+            .replace("{eta}", quickPick(etas))
+            .replace("{channel}", quickPick(channels))
+            .replace("{location}", quickPick(locations))
+            .replace("{description}", quickPick(descriptions))
+            .replace("{priority}", quickPick(priorities))
+            .replace("{plate}", quickPick(plates))
+            .replace("{facility}", quickPick(facilities))
+            .replace("{supervisor}", quickPick(supervisors))
+            .replace("{direction}", quickPick(["north","south","east","west"]))
+            .replace("{make}", quickPick(makes));
+  }
+  const out=[];
+  for(let i=1;i<=n;i++){
+    const t = quickPick(templates);
+    out.push({ id: `R${String(i).padStart(4,'0')}`, text: pop(t) + (Math.random()<0.25 ? " Copy." : "") });
+  }
+  return out;
+}
+
+/* ========== INITIALIZE DEMO (seed only once) ========== */
+function initDemo(){
+  state = {
+    user: { username: null, role:'guest', displayName: 'Visitor', remember:false },
+    officers: seedOfficers(300),
+    cars: seedCars(2000), // reduce to 2000 to keep UI snappy
+    responses: seedResponses(1100),
+    calls: [],
+    chat: [] // messages: {from:'you'|'ai'|'system', text, time}
+  };
+  saveState();
+}
+
+/* ========== BOOTSTRAP ========== */
+if(!loadState()){
+  initDemo();
+} else {
+  // ensure responses exist
+  if(!state.responses || state.responses.length < 100) state.responses = seedResponses(1100);
+  if(!state.officers || state.officers.length < 50) state.officers = seedOfficers(300);
+  if(!state.cars || state.cars.length < 200) state.cars = seedCars(2000);
+  saveState();
+}
+
+/* ========== UI: Top Nav & Tabs ========== */
+const TABS = ['dashboard','cars','officers','dispatch','calls','tools'];
+function buildTopNav(){
+  const nav = document.getElementById('topNav');
+  nav.innerHTML = '';
+  for(const t of TABS){
+    const b = document.createElement('button');
+    b.textContent = t.toUpperCase();
+    b.className = (t==='dashboard' ? 'active' : '');
+    b.onclick = ()=> openTab(t);
+    b.dataset.tab = t;
+    nav.appendChild(b);
+  }
+}
+function setActiveTop(t){
+  for(const btn of document.querySelectorAll('#topNav button')){
+    btn.classList.toggle('active', btn.dataset.tab===t);
+  }
+}
+function openTab(tab){
+  setActiveTop(tab);
+  renderPane(tab);
+}
+
+/* ========== SIDEBAR / HEADER STATE ========== */
+function updateSidebarUser(){
+  document.getElementById('sidebarUser').textContent = state.user.displayName || state.user.username || 'Visitor';
+  document.getElementById('roleLabel').textContent = 'Role: ' + (state.user.role || 'guest');
+  document.getElementById('userLabel').textContent = state.user.username || '—';
+}
+function updateStorageInfo(){
+  const s = JSON.stringify(localStorage).length;
+  document.getElementById('storageInfo').textContent = (s/1024).toFixed(1) + ' KB';
+}
+
+/* ========== MODAL HELPERS ========== */
+function showModal(html){
+  const back = document.getElementById('modalBack');
+  const box = document.getElementById('modalBox');
+  box.innerHTML = html;
+  back.style.display = 'flex';
+}
+function hideModal(){ document.getElementById('modalBack').style.display='none'; }
+
+/* ========== RENDER PANES ========== */
+function renderPane(tab){
+  const area = document.getElementById('paneArea');
+  area.innerHTML = '';
+  if(tab === 'dashboard'){ renderDashboard(area); }
+  else if(tab === 'cars'){ renderCars(area); }
+  else if(tab === 'officers'){ renderOfficers(area); }
+  else if(tab === 'dispatch'){ renderDispatch(area); }
+  else if(tab === 'calls'){ renderCalls(area); }
+  else if(tab === 'tools'){ renderTools(area); }
+  else { area.textContent = 'Not implemented'; }
+}
+
+/* ---------- DASHBOARD ---------- */
+function renderDashboard(area){
+  const html = document.createElement('div');
+  const tiles = document.createElement('div'); tiles.className='tiles';
+  const t1 = document.createElement('div'); t1.className='tile'; t1.innerHTML = `<h3>${state.calls.length}</h3><p>Active Calls</p>`;
+  const t2 = document.createElement('div'); t2.className='tile'; t2.innerHTML = `<h3>${state.cars.length}</h3><p>Cars in Inventory</p>`;
+  const t3 = document.createElement('div'); t3.className='tile'; t3.innerHTML = `<h3>${state.officers.length}</h3><p>Officers</p>`;
+  tiles.appendChild(t1); tiles.appendChild(t2); tiles.appendChild(t3);
+
+  // recent chat
+  const chatCard = document.createElement('div'); chatCard.className='panel'; chatCard.style.marginTop='12px';
+  chatCard.innerHTML = `<h3>Recent Dispatch Chat</h3>`;
+  const chatList = document.createElement('div'); chatList.className='chat';
+  const recent = state.chat.slice(-8);
+  for(const m of recent){
+    const d = document.createElement('div'); d.className='msg ' + (m.from==='you'?'you':(m.from==='ai'?'ai':'system')); d.innerHTML = `<div>${m.text}</div><div class="timestamp">${new Date(m.time).toLocaleString()}</div>`;
+    chatList.appendChild(d);
+  }
+  chatCard.appendChild(chatList);
+
+  html.appendChild(tiles);
+  html.appendChild(chatCard);
+  area.appendChild(html);
+}
+
+/* ---------- CARS ---------- */
+function renderCars(area){
+  const hdr = document.createElement('div');
+  hdr.className='searchRow';
+  hdr.innerHTML = `<input id="carSearch" placeholder="Search cars by id, unit, make or plate..." />
+    <select id="carFilter"><option value="">All Types</option><option> squad</option><option>traffic</option><option>unmarked</option></select>
+    <button class="primary" onclick="renderCarGallery()">Search</button>`;
+  area.appendChild(hdr);
+
+  const container = document.createElement('div'); container.id='carGallery'; container.style.marginTop='10px';
+  area.appendChild(container);
+
+  renderCarGallery();
+}
+
+function renderCarGallery(){
+  const q = document.getElementById('carSearch') ? document.getElementById('carSearch').value.toLowerCase() : '';
+  const container = document.getElementById('carGallery');
+  container.innerHTML = '';
+  const gallery = document.createElement('div'); gallery.className='gallery';
+  // filter
+  let list = state.cars;
+  if(q) list = list.filter(c => (c.id + ' ' + c.unit + ' ' + c.make + ' ' + c.model + ' ' + c.plate).toLowerCase().includes(q));
+  // show up to 200 to avoid heavy DOM
+  const show = list.slice(0,200);
+  for(const c of show){
+    const card = document.createElement('div'); card.className='card';
+    card.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="font-weight:700">${c.id}</div>
+        <div style="font-size:12px; color:var(--muted)">${c.type}</div>
+      </div>
+      <div class="avatar">${c.make} ${c.model} — ${c.year}</div>
+      <div class="meta">Unit: ${c.unit} • Plate: ${c.plate}</div>
+      <div style="display:flex; gap:8px; margin-top:6px;">
+        <button onclick='showCar("${c.id}")'>View</button>
+        <button onclick='assignRandomOfficerToCar("${c.id}")'>Assign Officer</button>
+      </div>`;
+    gallery.appendChild(card);
+  }
+  container.appendChild(gallery);
+
+  const info = document.createElement('div'); info.className='small'; info.style.marginTop='8px';
+  info.textContent = `Showing ${Math.min(show.length,200)} of ${list.length} results (limited view). Use search to narrow results.`;
+  container.appendChild(info);
+}
+
+function showCar(id){
+  const c = state.cars.find(x=>x.id===id);
+  if(!c) return alert('Car not found');
+  showModal(`<div style="display:flex; justify-content:space-between; align-items:center;">
+    <h3>${c.id} — ${c.make} ${c.model} (${c.year})</h3>
+    <button onclick="hideModal()">Close</button>
+  </div>
+  <div style="display:flex; gap:12px; margin-top:8px;">
+    <div style="width:45%; background:#0b1a2a; padding:8px; border-radius:8px;">
+      <div style="height:180px; display:flex; align-items:center; justify-content:center; color:var(--muted)">[Vehicle Image]</div>
+      <div style="margin-top:8px;"><b>Unit:</b> ${c.unit}</div>
+      <div><b>Plate:</b> ${c.plate}</div>
+      <div><b>Status:</b> ${c.status}</div>
+      <div style="margin-top:8px; color:var(--muted)">${c.notes}</div>
+    </div>
+    <div style="flex:1;">
+      <h4>Recent Assignments</h4>
+      <div class="small">No assignment history in demo.</div>
+      <h4 style="margin-top:12px">Actions</h4>
+      <div style="display:flex; gap:8px;">
+        <button onclick='assignRandomOfficerToCar("${c.id}"); hideModal();'>Assign Random Officer</button>
+        <button onclick='flagCar("${c.id}")'>Flag for Service</button>
+      </div>
+    </div>
+  </div>`);
+}
+
+function assignRandomOfficerToCar(carId){
+  const off = quickPick(state.officers);
+  const c = state.cars.find(x=>x.id===carId);
+  if(!c) return;
+  c.notes = `Assigned to ${off.name} (${off.badge})`;
+  addSystemMessage(`Assigned ${off.name} to ${c.id}`);
+  saveState(); renderCarGallery();
+}
+
+function flagCar(id){
+  const c = state.cars.find(x=>x.id===id);
+  if(!c) return;
+  c.status = 'in_service';
+  addSystemMessage(`${id} flagged for service.`);
+  saveState(); renderCarGallery();
+}
+
+/* ---------- OFFICERS ---------- */
+function renderOfficers(area){
+  const hdr = document.createElement('div'); hdr.className='searchRow';
+  hdr.innerHTML = `<input id="offSearch" placeholder="Search officers by name, badge, role..." />
+    <button class="primary" onclick="renderOfficerGallery()">Search</button>`;
+  area.appendChild(hdr);
+  const cont = document.createElement('div'); cont.id='offGallery'; cont.style.marginTop='10px';
+  area.appendChild(cont);
+  renderOfficerGallery();
+}
+function renderOfficerGallery(){
+  const q = document.getElementById('offSearch') ? document.getElementById('offSearch').value.toLowerCase() : '';
+  const container = document.getElementById('offGallery');
+  container.innerHTML = '';
+  const g = document.createElement('div'); g.className='gallery';
+  let list = state.officers;
+  if(q) list = list.filter(o => (o.name + ' ' + o.badge + ' ' + o.role).toLowerCase().includes(q));
+  const show = list.slice(0,300);
+  for(const o of show){
+    const card = document.createElement('div'); card.className='card';
+    card.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="font-weight:700">${o.name}</div>
+        <div style="font-size:12px; color:var(--muted)">${o.role}</div>
+      </div>
+      <div class="avatar">${o.role.toUpperCase()} • ${o.badge}</div>
+      <div class="meta">${o.years} yrs • ${o.age} yo</div>
+      <div style="display:flex; gap:8px; margin-top:6px;">
+        <button onclick='showOfficer("${o.id}")'>Profile</button>
+        <button onclick='assignOfficerToActiveCall("${o.id}")'>Assign to Call</button>
+      </div>`;
+    g.appendChild(card);
+  }
+  container.appendChild(g);
+  const info = document.createElement('div'); info.className='small'; info.style.marginTop='8px';
+  info.textContent = `Showing ${show.length} officers`;
+  container.appendChild(info);
+}
+
+function showOfficer(id){
+  const o = state.officers.find(x=>x.id===id);
+  if(!o) return;
+  showModal(`<div style="display:flex; justify-content:space-between; align-items:center;">
+    <h3>${o.name} — ${o.role}</h3><button onclick="hideModal()">Close</button>
+  </div>
+  <div style="display:flex; gap:12px; margin-top:8px;">
+    <div style="width:40%;">
+      <div style="height:220px; display:flex; align-items:center; justify-content:center; color:var(--muted); background:#0b1a2a; border-radius:8px">[Avatar]</div>
+      <div style="margin-top:8px;"><b>Badge:</b> ${o.badge}</div>
+      <div><b>Years:</b> ${o.years}</div>
+      <div><b>Status:</b> ${o.status}</div>
+    </div>
+    <div style="flex:1">
+      <h4>Bio</h4>
+      <div class="small">${o.bio}</div>
+      <h4 style="margin-top:12px">Actions</h4>
+      <div style="display:flex; gap:8px;"><button onclick='messageOfficer("${o.id}")'>Message</button><button onclick='assignOfficerToActiveCall("${o.id}")'>Assign to Call</button></div>
+    </div>
+  </div>`);
+}
+
+function messageOfficer(id){
+  hideModal();
+  addSystemMessage(`Message sent to ${id} (simulated).`);
+}
+
+/* ---------- DISPATCH (chat) ---------- */
+function renderDispatch(area){
+  // header controls
+  const row = document.createElement('div'); row.style.display='flex'; row.style.justifyContent='space-between'; row.style.alignItems='center';
+  row.innerHTML = `<div>
+      <div style="font-size:13px; color:var(--muted)">Dispatch console</div>
+      <div style="font-weight:700">Live Radio</div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <button onclick="sendQuick('10-4')">10-4</button>
+      <button onclick="sendQuick('En route')">En route</button>
+      <button onclick="sendQuick('Need backup')">Need backup</button>
+    </div>`;
+  area.appendChild(row);
+
+  const chatWrap = document.createElement('div'); chatWrap.style.display='flex'; chatWrap.style.gap='12px'; chatWrap.style.marginTop='12px';
+  // left: chat
+  const left = document.createElement('div'); left.style.flex='1';
+  const chatBox = document.createElement('div'); chatBox.className='chat'; chatBox.id='chatBox';
+  // populate messages
+  for(const m of state.chat){
+    const d = document.createElement('div'); d.className='msg ' + (m.from==='you'?'you':(m.from==='ai'?'ai':'system'));
+    d.innerHTML = `<div>${m.text}</div><div class="timestamp">${new Date(m.time).toLocaleString()}</div>`;
+    chatBox.appendChild(d);
+  }
+  left.appendChild(chatBox);
+
+  const inputRow = document.createElement('div'); inputRow.style.display='flex'; inputRow.style.gap='8px'; inputRow.style.marginTop='8px';
+  inputRow.innerHTML = `<input id="dispatchText" type="text" placeholder="Type message to dispatch (or quick command)..." /><select id="voiceMode"><option value="smart">Smart AI</option><option value="canned">Canned response</option></select><button class="primary" onclick="sendDispatch()">Send</button>`;
+  left.appendChild(inputRow);
+
+  // right: controls / active units
+  const right = document.createElement('div'); right.style.width='300px';
+  right.innerHTML = `<div style="font-size:13px; color:var(--muted)">Active Units</div><div id="activeUnits" style="margin-top:8px"></div>`;
+  chatWrap.appendChild(left); chatWrap.appendChild(right);
+  area.appendChild(chatWrap);
+  refreshActiveUnits();
+  scrollChatToBottom();
+}
+
+function refreshActiveUnits(){
+  const el = document.getElementById('activeUnits'); if(!el) return;
+  el.innerHTML = '';
+  // show few officers
+  const sample = state.officers.slice(0,10);
+  for(const o of sample){
+    const row = document.createElement('div'); row.style.display='flex'; row.style.justifyContent='space-between'; row.style.padding='6px 0';
+    row.innerHTML = `<div style="font-weight:700">${o.name}</div><div class="small">${o.status}</div>`;
+    el.appendChild(row);
+  }
+}
+
+function sendQuick(text){ document.getElementById('dispatchText').value = text; sendDispatch(); }
+
+function sendDispatch(){
+  const txtEl = document.getElementById('dispatchText');
+  if(!txtEl) return;
+  const text = txtEl.value.trim();
+  if(!text) return alert('Type a message');
+  const time = Date.now();
+  // add user's message
+  const mYou = { from:'you', text: text, time };
+  state.chat.push(mYou);
+  saveState();
+
+  // Render immediately to chat box
+  const chatBox = document.getElementById('chatBox');
+  if(chatBox){
+    const d = document.createElement('div'); d.className='msg you'; d.innerHTML = `<div>${mYou.text}</div><div class="timestamp">${new Date(mYou.time).toLocaleString()}</div>`;
+    chatBox.appendChild(d);
+    scrollChatToBottom();
+  }
+
+  // Process reply: either canned or "smart" simulated reply
+  const mode = document.getElementById('voiceMode') ? document.getElementById('voiceMode').value : 'smart';
+  if(mode === 'canned') {
+    const r = quickPick(state.responses).text;
+    const reply = { from:'ai', text: r, time: Date.now() + 500 };
+    setTimeout(()=> { state.chat.push(reply); saveState(); appendAIMessage(reply); }, 500);
+  } else {
+    // Smart simulation: try to parse keywords and respond
+    const replyText = simulateSmartReply(text);
+    const reply = { from:'ai', text: replyText, time: Date.now() + 400 };
+    setTimeout(()=> { state.chat.push(reply); saveState(); appendAIMessage(reply); }, 400);
+  }
+
+  txtEl.value = '';
+}
+
+/* Very simple smart reply logic (simulation) */
+function simulateSmartReply(text){
+  const t = text.toLowerCase();
+  if(t.includes('backup') || t.includes('need backup')) return `Dispatch: Backup en route. Estimated arrival: ${quickPick(['2','4','7','10'])} minutes.`;
+  if(t.includes('traffic') || t.includes('accident')) return `Dispatch: Traffic unit notified. Recommend alternate route.`;
+  if(t.includes('pursuit') || t.includes('chase')) return `Dispatch: All units advised — pursuit in progress. Keep distance and follow SOP.`;
+  if(t.includes('plate') || t.includes('license')) return `Dispatch: Reading plate — ${quickPick(['ABC-123','JH-442','NV-201'])}. Running check.`;
+  if(t.includes('suspect') || t.includes('person')) return `Dispatch: Suspect description received. Broadcast to nearby units.`;
+  if(t.includes('10-4') || t.includes('roger') || t.includes('copy')) return `Dispatch: Copy that.`;
+  if(Math.random() < 0.35) return quickPick(state.responses).text; // fallback to canned
+  // generic response
+  return `Dispatch: Acknowledged. Please confirm location and any injuries.`;
+}
+
+function appendAIMessage(msg){
+  const chatBox = document.getElementById('chatBox');
+  if(!chatBox) return;
+  const d = document.createElement('div'); d.className='msg ai'; d.innerHTML = `<div>${msg.text}</div><div class="timestamp">${new Date(msg.time).toLocaleString()}</div>`;
+  chatBox.appendChild(d);
+  scrollChatToBottom();
+  // play notification beep
+  playBeep();
+}
+
+function addSystemMessage(txt){
+  const m = { from:'system', text: txt, time: Date.now() };
+  state.chat.push(m); saveState();
+  // also show toast as system modal
+  const chatBox = document.getElementById('chatBox');
+  if(chatBox){
+    const d = document.createElement('div'); d.className='msg system'; d.innerHTML = `<div style="color:var(--muted)">${m.text}</div><div class="timestamp">${new Date(m.time).toLocaleString()}</div>`;
+    chatBox.appendChild(d);
+    scrollChatToBottom();
+  }
+}
+
+/* ---------- CALLS ---------- */
+function renderCalls(area){
+  const top = document.createElement('div'); top.style.display='flex'; top.style.justifyContent='space-between';
+  top.innerHTML = `<div><h3 style="margin:0">Active Calls</h3><div class="small" style="margin-top:6px">Create and manage calls</div></div>
+    <div><button onclick="showCreateCall()">Create Call</button></div>`;
+  area.appendChild(top);
+
+  const listWrap = document.createElement('div'); listWrap.style.marginTop='12px';
+  if(state.calls.length === 0){
+    listWrap.innerHTML = `<div class="small">No active calls. Click "Create Call" to generate one.</div>`;
+  } else {
+    const table = document.createElement('div'); table.className='list';
+    for(const c of state.calls){
+      const r = document.createElement('div'); r.className='row';
+      r.innerHTML = `<div style="flex:1"><b>${c.id}</b> • ${c.type} • <span class="small">${c.location}</span><div class="meta">Priority: ${c.priority} • Status: ${c.status}</div></div>
+        <div style="display:flex; gap:6px">
+          <button onclick='viewCall("${c.id}")'>View</button>
+          <button onclick='completeCall("${c.id}")'>Complete</button>
+        </div>`;
+      table.appendChild(r);
+    }
+    listWrap.appendChild(table);
+  }
+  area.appendChild(listWrap);
+}
+
+function showCreateCall(){
+  showModal(`<div style="display:flex; justify-content:space-between; align-items:center;"><h3>Create Call</h3><button onclick="hideModal()">Close</button></div>
+    <div style="margin-top:8px">
+      <label>Type</label><input id="newCallType" value="Traffic stop" />
+      <label>Priority</label><select id="newCallPriority"><option>1</option><option selected>2</option><option>3</option></select>
+      <label>Location</label><input id="newCallLocation" value="Main St & 3rd" />
+      <label>Notes</label><input id="newCallNotes" />
+      <div style="margin-top:8px; display:flex; gap:8px;"><button onclick="createCall()">Create</button><button onclick="createRandomCall()">Create Random</button></div>
+    </div>`);
+}
+
+function createCall(){
+  const t = document.getElementById('newCallType').value || 'Unknown';
+  const p = document.getElementById('newCallPriority').value || '2';
+  const loc = document.getElementById('newCallLocation').value || 'Unknown';
+  const notes = document.getElementById('newCallNotes').value || '';
+  const id = 'CALL-' + Math.random().toString(36).slice(2,8).toUpperCase();
+  const call = { id, type: t, priority: p, location: loc, notes, status:'active', assigned: [] , created: Date.now() };
+  state.calls.push(call); saveState();
+  addSystemMessage(`New call ${id}: ${t} at ${loc}`);
+  hideModal(); renderPane('calls'); openTab('calls');
+}
+
+function createRandomCall(){
+  const types = ['Traffic stop','Robbery','Welfare check','Domestic disturbance','Suspicious person','Pursuit'];
+  const locs = ['Downtown Plaza','I-95 NB','Parkway Lot C','Harbor Ave','Subdivision A'];
+  document.getElementById('newCallType').value = quickPick(types);
+  document.getElementById('newCallLocation').value = quickPick(locs);
+}
+
+function viewCall(id){
+  const c = state.calls.find(x=>x.id===id); if(!c) return;
+  showModal(`<div style="display:flex; justify-content:space-between; align-items:center;"><h3>${c.id}</h3><button onclick="hideModal()">Close</button></div>
+    <div style="margin-top:8px">
+      <div><b>Type:</b> ${c.type}</div>
+      <div><b>Priority:</b> ${c.priority}</div>
+      <div><b>Location:</b> ${c.location}</div>
+      <div><b>Status:</b> ${c.status}</div>
+      <div style="margin-top:8px;"><b>Assigned:</b> <span id="callAssigned">${c.assigned.map(a=>a.name||a).join(', ') || 'None'}</span></div>
+      <div style="margin-top:8px;"><label>Assign officer</label><select id="assignOfficerSelect">${state.officers.slice(0,60).map(o => `<option value="${o.id}">${o.name} (${o.badge})</option>`).join('')}</select></div>
+      <div style="display:flex; gap:8px; margin-top:8px;"><button onclick='assignOfficerToCall("${c.id}")'>Assign</button><button onclick='clearAssigned("${c.id}")'>Clear Assignments</button></div>
+    </div>`);
+}
+
+function assignOfficerToCall(callId){
+  const sel = document.getElementById('assignOfficerSelect'); if(!sel) return;
+  const officerId = sel.value;
+  const off = state.officers.find(x=>x.id===officerId);
+  const c = state.calls.find(x=>x.id===callId);
+  if(!off || !c) return;
+  c.assigned.push({ id: off.id, name: off.name, badge: off.badge });
+  off.status = 'assigned';
+  saveState(); addSystemMessage(`Assigned ${off.name} to ${c.id}`); hideModal(); renderPane('calls');
+}
+
+function assignOfficerToActiveCall(offId){
+  // assign to first active call
+  const c = state.calls[0];
+  if(!c) { alert('No active call to assign. Create one first.'); return; }
+  const off = state.officers.find(x=>x.id===offId);
+  c.assigned.push({ id: off.id, name: off.name, badge: off.badge });
+  off.status = 'assigned';
+  saveState(); addSystemMessage(`Assigned ${off.name} to ${c.id}`); renderPane('calls');
+}
+
+function clearAssigned(callId){
+  const c = state.calls.find(x=>x.id===callId);
+  if(!c) return;
+  c.assigned = []; saveState();
+  addSystemMessage(`Cleared assignments for ${c.id}`); hideModal(); renderPane('calls');
+}
+
+function completeCall(id){
+  const c = state.calls.find(x=>x.id===id);
+  if(!c) return;
+  c.status = 'completed';
+  c.completed_at = Date.now();
+  addSystemMessage(`${c.id} completed.`);
+  saveState(); renderPane('calls'); // will still show in list (demo)
+}
+
+/* ---------- TOOLS ---------- */
+function renderTools(area){
+  area.innerHTML = `<h3>Tools</h3>`;
+  const grid = document.createElement('div'); grid.className='tools';
+  // left: generators
+  const left = document.createElement('div'); left.className='panel';
+  left.innerHTML = `<h4>Random Generators</h4>
+    <div style="display:flex; gap:8px; flex-direction:column;">
+      <button onclick="addRandomOfficer()">Add Random Officer</button>
+      <button onclick="addRandomCar()">Add Random Car</button>
+      <button onclick="generateRandomCalls(5)">Generate 5 Random Calls</button>
+    </div>`;
+  grid.appendChild(left);
+  // right: persistence
+  const right = document.createElement('div'); right.className='panel';
+  right.innerHTML = `<h4>Persistence</h4>
+    <div class="small">Remember login: <input type="checkbox" id="rememberUser" /></div>
+    <div style="margin-top:8px; display:flex; gap:8px;"><button onclick="exportData()">Export State</button><button onclick="resetData()">Reset Demo</button></div>`;
+  grid.appendChild(right);
+
+  area.appendChild(grid);
+
+  // set remember checkbox
+  document.getElementById('rememberUser').checked = state.user.remember || false;
+  document.getElementById('rememberUser').onchange = (e)=> { state.user.remember = e.target.checked; saveState(); }
+}
+
+function addRandomOfficer(){
+  const off = seedOfficers(1)[0];
+  state.officers.unshift(off); saveState(); renderPane('officers'); addSystemMessage(`Added officer ${off.name}`);
+}
+function addRandomCar(){ const c = seedCars(1)[0]; state.cars.unshift(c); saveState(); renderPane('cars'); addSystemMessage(`Added car ${c.id}`); }
+function generateRandomCalls(n=3){ for(let i=0;i<n;i++){ const types=['Traffic stop','Robbery','Welfare check','Suspicious']; state.calls.unshift({ id:'CALL-'+Math.random().toString(36).slice(2,8).toUpperCase(), type: quickPick(types), priority: quickPick(['1','2','3']), location: ['Downtown','I-95','Parkway'][rndInt(0,2)], status:'active', assigned:[], created:Date.now() }); } saveState(); renderPane('calls'); addSystemMessage(`Generated ${n} random calls.`); }
+
+/* ---------- SMALL UTILITIES ---------- */
+function scrollChatToBottom(){ const cb = document.getElementById('chatBox'); if(cb) cb.scrollTop = cb.scrollHeight; }
+
+/* ---------- AUTH (fake login) ---------- */
+function showLoginOverlay(){
+  const loginHtml = `<div style="width:420px;">
+    <h3>Demo Login</h3>
+    <div style="font-size:13px;color:var(--muted)">Use any username/password. Choose role after login.</div>
+    <label style="display:block;margin-top:8px">Username</label><input id="dlgUser" />
+    <label style="display:block;margin-top:8px">Password</label><input id="dlgPass" type="password" />
+    <label style="display:block;margin-top:8px">Role</label>
+    <select id="dlgRole"><option>dispatcher</option><option>patrol</option><option>admin</option></select>
+    <div style="display:flex; gap:8px; margin-top:10px;"><button onclick="doLogin()">Login</button><button onclick="hideModal()">Cancel</button></div>
+  </div>`;
+  showModal(loginHtml);
+}
+function doLogin(){
+  const u = document.getElementById('dlgUser').value || 'guest';
+  const r = document.getElementById('dlgRole').value || 'dispatcher';
+  state.user.username = u; state.user.role = r; state.user.displayName = u; state.user.remember = document.getElementById('rememberUser') ? document.getElementById('rememberUser').checked : false;
+  saveState(); hideModal(); updateSidebarUser(); addSystemMessage(`User ${u} logged in as ${r}`); openTab('dashboard');
+}
+document.getElementById('logoutBtn').onclick = ()=>{
+  state.user = { username: null, role:'guest', displayName:'Visitor', remember:false };
+  saveState(); updateSidebarUser(); addSystemMessage('User logged out'); openTab('dashboard');
+};
+
+/* ---------- RANDOM INCIDENT ---------- */
+function showRandomIncident(){
+  const types = ['Traffic stop','Suspicious person','Domestic','Robbery','Pursuit'];
+  const locs = ['Main St','Downtown','Harbor','I-95','Parkway'];
+  const t = quickPick(types), l = quickPick(locs);
+  showModal(`<h3>Generated Incident</h3><div style="margin-top:8px"><b>${t}</b> at <b>${l}</b></div><div style="margin-top:8px"><button onclick="createCallFromIncident('${t}','${l}')">Create Call</button> <button onclick="hideModal()">Close</button></div>`);
+}
+function createCallFromIncident(type, location){
+  const id = 'CALL-' + Math.random().toString(36).slice(2,8).toUpperCase();
+  state.calls.unshift({ id, type, priority:'2', location, notes:'Auto-generated incident', status:'active', assigned:[], created:Date.now() });
+  saveState(); hideModal(); addSystemMessage(`Incident ${id} created: ${type} at ${location}`); renderPane('calls');
+}
+
+/* ---------- AUDIO NOTIFICATIONS (beep) ---------- */
+function playBeep(){
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = 800;
+    g.gain.value = 0.02;
+    o.connect(g); g.connect(ctx.destination);
+    o.start();
+    setTimeout(()=>{ o.stop(); ctx.close(); }, 160);
+  } catch(e){}
+}
+
+/* ---------- ANIMATED LIGHTS ---------- */
+let pulse = 0;
+setInterval(()=> {
+  pulse = (pulse + 1) % 360;
+  const r = document.getElementById('light-red'); const b = document.getElementById('light-blue');
+  if(r) r.style.opacity = 0.5 + Math.abs(Math.sin(pulse*Math.PI/180))*0.5;
+  if(b) b.style.opacity = 0.5 + Math.abs(Math.cos(pulse*Math.PI/180))*0.5;
+}, 180);
+
+/* ---------- STARTUP ---------- */
+buildTopNav();
+updateSidebarUser();
+updateStorageInfo();
+openTab('dashboard');
+
+/* On first load, if user not set, show login modal */
+if(!state.user.username){
+  setTimeout(()=> showLoginOverlay(), 400);
+}
+
+/* Keyboard: quick open dispatch (D) and create call (C) */
+document.addEventListener('keydown', (e)=>{
+  if(e.key.toLowerCase() === 'd') openTab('dispatch');
+  if(e.key.toLowerCase() === 'c') showCreateCall();
+});
+
+/* helpful debug: expose state to console */
+window.DEBUG_STATE = state;
+</script>
+</body>
+</html>
